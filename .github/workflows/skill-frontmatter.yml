@@ -1,0 +1,65 @@
+name: Skill frontmatter
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  frontmatter:
+    name: SKILL.md frontmatter
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check SKILL.md frontmatter
+        run: python3 - <<'PY'
+from pathlib import Path
+
+ALLOWED = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+REQUIRED = ("name", "description")
+ROOTS = [Path("skills"), Path(".agents/skills"), Path(".cursor/skills"), Path(".claude/skills")]
+
+failures = []
+files = []
+for root in ROOTS:
+    if root.is_dir():
+        files.extend(sorted(root.rglob("SKILL.md")))
+
+for path in files:
+    text = path.read_text(encoding="utf-8")
+    if not text.startswith("---"):
+        failures.append(f"{path}: missing frontmatter")
+        continue
+    parts = text.split("---", 2)
+    if len(parts) < 3:
+        failures.append(f"{path}: missing frontmatter")
+        continue
+    keys = {}
+    for raw in parts[1].splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if ":" not in line:
+            failures.append(f"{path}: could not parse frontmatter line: {raw}")
+            continue
+        key, value = line.split(":", 1)
+        keys[key.strip()] = value.strip().strip("\"'")
+    extra = sorted(set(keys) - ALLOWED)
+    if extra:
+        failures.append(f"{path}: extra frontmatter keys: {', '.join(extra)}")
+    for key in REQUIRED:
+        if not keys.get(key):
+            failures.append(f"{path}: missing `{key}`")
+
+if failures:
+    print("\n".join(failures))
+    raise SystemExit(1)
+
+print(f"Checked {len(files)} SKILL.md file(s).")
+PY

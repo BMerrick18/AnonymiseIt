@@ -1,0 +1,24 @@
+name: Needs triage
+
+# Incoming issues get `needs-triage`.
+# Issues already labelled ready-for-agent or ready-for-human skip the queue.
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Add needs-triage
+        if: ${{ !contains(github.event.issue.labels.*.name, 'ready-for-agent') && !contains(github.event.issue.labels.*.name, 'ready-for-human') }}
+        run: gh issue edit "$NUMBER" --add-label needs-triage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}

@@ -1,0 +1,12 @@
+AnonymiseIt
+Copyright 2026 AnonymiseIt contributors
+
+This product includes the ModernBERT tokenizer from
+answerdotai/ModernBERT-base:
+https://huggingface.co/answerdotai/ModernBERT-base
+
+ModernBERT is a collaboration between Answer.AI, LightOn, and friends.
+The tokenizer is licensed under the Apache License, Version 2.0.
+A copy of that licence is in LICENSE.
+
+The shipped file is tokenizer/tokenizer.json.
