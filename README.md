@@ -9,7 +9,7 @@ The first version is a privacy-first offline desktop app. Paste text, anonymise 
 - A Python 3.12 engine finds and replaces identifiers.
 - React and TypeScript screens, built with Vite, draw the window.
 - Tauri is the Mac and Windows shell.
-- Tauri starts the Python engine as a sidecar.
+- Developers create a local `.venv`. Tauri starts that Python engine.
 - The window and the engine exchange JSON messages over standard input and output.
 - The app runs no local web API.
 - The running app makes no network calls and has no telemetry.
@@ -36,6 +36,10 @@ The first build runs the name model on the CPU.
 A paste is limited to 2048 tokens, approximately 7,000 characters. The app counts tokens when you click Anonymise. A paste over the limit is rejected.
 
 If the name model is missing, the app still opens, runs the UK rules, and says the name model is missing. If the tokenizer is missing, Anonymise stays disabled.
+
+The current model was trained on synthetic UK clinical text. Results on other kinds of pasted text can be weaker.
+
+A clone without `model.onnx` runs the UK rules until the real model file is placed in `models`.
 
 ## Playground
 
@@ -67,16 +71,48 @@ Install these tools once:
 - Rust
 - The Windows or Mac build tools Tauri requires: https://v2.tauri.app/start/prerequisites/
 
-Project libraries:
+Create the local Python environment from the repository root:
 
-- Python packages in the engine requirements
-- JavaScript packages in `app/package.json`, installed with npm
-- Rust crates in `src-tauri/Cargo.toml`
+```text
+python -m venv .venv
+```
+
+On Windows:
+
+```text
+.\.venv\Scripts\python.exe -m pip install -r engine\requirements.txt
+```
+
+On Mac:
+
+```text
+.venv/bin/python -m pip install -r engine/requirements.txt
+```
+
+Install the screen libraries:
+
+```text
+cd app
+npm install
+cd ..
+```
+
+Start the Tauri app from the repository root. This uses the Tauri CLI installed in `app`:
+
+```text
+npm --prefix app exec -- tauri dev
+```
+
+The window title is AnonymiseIt. The paste box accepts text. Anonymise stays disabled until the paste box contains some non-whitespace text.
+
+This first walking skeleton starts the engine and opens the window. Detection, the paste limit, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
 
 ## Tests
 
-- Python: pytest
-- Screens: Vitest and React Testing Library
+- Python: from `engine`, run the `.venv` Python with `-m pytest`
+- Screens: from `app`, run `npm test`
+
+GitHub Actions run those tests on push and pull request, on `ubuntu-latest`, without `model.onnx`.
 
 ## Licence
 
@@ -91,7 +127,7 @@ AnonymiseIt/
   NOTICE
   engine/                 Python anonymiser, rules, NER, placeholders
   app/                    React, TypeScript, and Vite screens
-  src-tauri/              Tauri window and Python sidecar
+  src-tauri/              Tauri window and local Python engine
   tokenizer/
     tokenizer.json        ModernBERT tokenizer
   models/                 local name model, kept off GitHub
