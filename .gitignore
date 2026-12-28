@@ -1,6 +1,9 @@
 # Local ModernBERT name model. Developers download this into models/.
 models/
 
+# Local administration diary. Tracing only. Kept off GitHub.
+administration/
+
 # Python
 __pycache__/
 *.py[cod]
