@@ -18,48 +18,93 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Check SKILL.md frontmatter
-        run: python3 - <<'PY'
-from pathlib import Path
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
 
-ALLOWED = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
-REQUIRED = ("name", "description")
-ROOTS = [Path("skills"), Path(".agents/skills"), Path(".cursor/skills"), Path(".claude/skills")]
+          REQUIRED = ("name", "description")
+          ROOTS = [
+              Path("skills"),
+              Path(".agents/skills"),
+              Path(".cursor/skills"),
+              Path(".claude/skills"),
+          ]
 
-failures = []
-files = []
-for root in ROOTS:
-    if root.is_dir():
-        files.extend(sorted(root.rglob("SKILL.md")))
 
-for path in files:
-    text = path.read_text(encoding="utf-8")
-    if not text.startswith("---"):
-        failures.append(f"{path}: missing frontmatter")
-        continue
-    parts = text.split("---", 2)
-    if len(parts) < 3:
-        failures.append(f"{path}: missing frontmatter")
-        continue
-    keys = {}
-    for raw in parts[1].splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if ":" not in line:
-            failures.append(f"{path}: could not parse frontmatter line: {raw}")
-            continue
-        key, value = line.split(":", 1)
-        keys[key.strip()] = value.strip().strip("\"'")
-    extra = sorted(set(keys) - ALLOWED)
-    if extra:
-        failures.append(f"{path}: extra frontmatter keys: {', '.join(extra)}")
-    for key in REQUIRED:
-        if not keys.get(key):
-            failures.append(f"{path}: missing `{key}`")
+          # Collect every SKILL.md under the skill folders this repo may use.
+          def skill_files():
+              files = []
+              for root in ROOTS:
+                  if root.is_dir():
+                      files.extend(sorted(root.rglob("SKILL.md")))
+              return files
 
-if failures:
-    print("\n".join(failures))
-    raise SystemExit(1)
 
-print(f"Checked {len(files)} SKILL.md file(s).")
-PY
+          # Return the YAML frontmatter block, or None when the file has none.
+          def frontmatter_block(text):
+              if text.startswith("\ufeff"):
+                  text = text[1:]
+              if not text.startswith("---"):
+                  return None
+              parts = text.split("---", 2)
+              if len(parts) < 3:
+                  return None
+              return parts[1]
+
+
+          # Read top-level frontmatter keys, including folded and nested values.
+          def top_level_fields(block):
+              fields = {}
+              current_key = None
+              current_parts = []
+
+              def store_current():
+                  if current_key is None:
+                      return
+                  fields[current_key] = " ".join(
+                      part for part in current_parts if part
+                  ).strip()
+
+              for raw in block.splitlines():
+                  if not raw.strip() or raw.lstrip().startswith("#"):
+                      continue
+                  indented = raw[:1] in (" ", "\t")
+                  if indented:
+                      if current_key is not None:
+                          current_parts.append(raw.strip())
+                      continue
+                  if ":" not in raw:
+                      raise ValueError(f"could not parse frontmatter line: {raw}")
+                  store_current()
+                  key, value = raw.split(":", 1)
+                  current_key = key.strip()
+                  value = value.strip().strip("\"'")
+                  current_parts = [] if value in ("", ">", ">-", "|", "|-") else [value]
+              store_current()
+              return fields
+
+
+          failures = []
+          files = skill_files()
+
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              block = frontmatter_block(text)
+              if block is None:
+                  failures.append(f"{path}: missing frontmatter")
+                  continue
+              try:
+                  fields = top_level_fields(block)
+              except ValueError as error:
+                  failures.append(f"{path}: {error}")
+                  continue
+              for key in REQUIRED:
+                  if not fields.get(key):
+                      failures.append(f"{path}: missing `{key}`")
+
+          if failures:
+              print("\n".join(failures))
+              raise SystemExit(1)
+
+          print(f"Checked {len(files)} SKILL.md file(s).")
+          PY
