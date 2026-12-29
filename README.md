@@ -31,11 +31,11 @@ The first version rules target UK text:
 - IP addresses
 - payment card numbers
 
-The first build runs the name model on the CPU.
+The first build runs the identifier model on the CPU.
 
 A paste is limited to 2048 tokens, approximately 7,000 characters. The app counts tokens when you click Anonymise. A paste over the limit is rejected.
 
-If the name model is missing, the app still opens, runs the UK rules, and says the name model is missing. If the tokenizer is missing, Anonymise stays disabled.
+If the identifier model is missing, the app still opens, runs the UK rules, and says the identifier model is missing. If the tokenizer is missing, Anonymise stays disabled.
 
 The current model was trained on synthetic UK clinical text. Results on other kinds of pasted text can be weaker.
 
@@ -58,7 +58,7 @@ Copy stays disabled until you confirm that you have checked the redaction.
 ## Model files
 
 - The ModernBERT tokenizer ships in this repo at `tokenizer/tokenizer.json`.
-- The trained name model lives in a local `models` folder and is not stored on GitHub.
+- The trained identifier model lives in a local `models` folder and is not stored on GitHub.
 - Download the published model into `models` when it is available.
 - Apache 2.0 notices for the tokenizer are in `NOTICE`.
 
@@ -107,9 +107,9 @@ npm --prefix app exec -- tauri dev
 
 The window title is AnonymiseIt. The paste box accepts text. Anonymise stays disabled until the paste box contains some non-whitespace text.
 
-If Python 3.12 is missing or the engine cannot start, the window shows an error and Anonymise stays unavailable. If `tokenizer/tokenizer.json` is missing, the window still opens, Anonymise stays disabled, and the window says the tokenizer is missing.
+If Python 3.12 is missing or the engine cannot start, the window shows an error and Anonymise stays unavailable. If `tokenizer/tokenizer.json` is missing, the window still opens, Anonymise stays disabled, and the window says the tokenizer is missing. If `models/model.onnx` is missing, the window still opens, Anonymise still runs the UK rules, and the window says the identifier model is missing.
 
-This slice starts the engine, opens the window, and rejects a paste over 2048 tokens. Detection, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
+This slice anonymises emails with `[EMAIL]` when the model is missing. The other UK rules, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
 
 ## Tests
 
@@ -141,5 +141,5 @@ AnonymiseIt/
   src-tauri/              Tauri window and local Python engine
   tokenizer/
     tokenizer.json        ModernBERT tokenizer
-  models/                 local name model, kept off GitHub
+  models/                 local identifier model, kept off GitHub
 ```

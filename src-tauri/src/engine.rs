@@ -14,6 +14,7 @@ pub struct EngineProcess {
     stdin: Mutex<Option<ChildStdin>>,
     stdout: Mutex<Option<BufReader<ChildStdout>>>,
     tokenizer: Mutex<Option<String>>,
+    model: Mutex<Option<String>>,
     conversation: Mutex<()>,
 }
 
@@ -25,6 +26,7 @@ impl EngineProcess {
             stdin: Mutex::new(None),
             stdout: Mutex::new(None),
             tokenizer: Mutex::new(None),
+            model: Mutex::new(None),
             conversation: Mutex::new(()),
         }
     }
@@ -189,27 +191,55 @@ fn require_ready_type(ready: &Value, child: &mut Child) -> Result<(), String> {
     Ok(())
 }
 
-// Reads whether the ready message says the tokenizer file is present.
-fn tokenizer_state(ready: &Value, child: &mut Child) -> Result<String, String> {
-    match ready.get("tokenizer").and_then(Value::as_str) {
+// Reads whether the ready message says a named file is present or missing.
+fn file_state(
+    ready: &Value,
+    field: &str,
+    child: &mut Child,
+    missing_message: &str,
+) -> Result<String, String> {
+    match ready.get(field).and_then(Value::as_str) {
         Some("present") => Ok("present".to_string()),
         Some("missing") => Ok("missing".to_string()),
         _ => {
             abort_child(child);
-            Err("engine ready message did not include tokenizer state".to_string())
+            Err(missing_message.to_string())
         }
     }
 }
 
+// Reads whether the ready message says the tokenizer file is present.
+fn tokenizer_state(ready: &Value, child: &mut Child) -> Result<String, String> {
+    file_state(
+        ready,
+        "tokenizer",
+        child,
+        "engine ready message did not include tokenizer state",
+    )
+}
+
+// Reads whether the ready message says the identifier model file is present.
+fn model_state(ready: &Value, child: &mut Child) -> Result<String, String> {
+    file_state(
+        ready,
+        "model",
+        child,
+        "engine ready message did not include model state",
+    )
+}
+
 // Waits until the engine writes the ready JSON line.
-fn wait_for_ready_line(child: &mut Child) -> Result<(BufReader<ChildStdout>, String), String> {
+fn wait_for_ready_line(
+    child: &mut Child,
+) -> Result<(BufReader<ChildStdout>, String, String), String> {
     let stdout = take_engine_stdout(child)?;
     let mut reader = BufReader::new(stdout);
     let ready_line = read_engine_line(&mut reader, child)?;
     let ready = parse_ready_message(ready_line.trim(), child)?;
     require_ready_type(&ready, child)?;
     let tokenizer = tokenizer_state(&ready, child)?;
-    Ok((reader, tokenizer))
+    let model = model_state(&ready, child)?;
+    Ok((reader, tokenizer, model))
 }
 
 // Takes the piped stdin handle from the running engine.
@@ -231,45 +261,67 @@ fn store_running_engine(
     stdin: ChildStdin,
     reader: BufReader<ChildStdout>,
     tokenizer: String,
-) -> Result<String, String> {
+    model: String,
+) -> Result<Value, String> {
     *engine.stdin.lock().map_err(|error| error.to_string())? = Some(stdin);
     *engine.stdout.lock().map_err(|error| error.to_string())? = Some(reader);
     *engine
         .tokenizer
         .lock()
         .map_err(|error| error.to_string())? = Some(tokenizer.clone());
+    *engine.model.lock().map_err(|error| error.to_string())? = Some(model.clone());
     *child_slot = Some(child);
-    Ok(tokenizer)
+    Ok(start_reply(tokenizer, model))
 }
 
-// Returns the tokenizer state stored for an engine that is already running.
-fn stored_tokenizer_state(engine: &EngineProcess) -> Result<String, String> {
-    engine
+// Builds the start reply the window reads for tokenizer and model state.
+fn start_reply(tokenizer: String, model: String) -> Value {
+    serde_json::json!({ "tokenizer": tokenizer, "model": model })
+}
+
+// Returns the tokenizer and model state stored for an engine that is already running.
+fn stored_start_state(engine: &EngineProcess) -> Result<Value, String> {
+    let tokenizer = engine
         .tokenizer
         .lock()
         .map_err(|error| error.to_string())?
         .clone()
-        .ok_or_else(|| "engine tokenizer state was not stored".to_string())
+        .ok_or_else(|| "engine tokenizer state was not stored".to_string())?;
+    let model = engine
+        .model
+        .lock()
+        .map_err(|error| error.to_string())?
+        .clone()
+        .ok_or_else(|| "engine model state was not stored".to_string())?;
+    Ok(start_reply(tokenizer, model))
 }
 
 // Starts the Python engine, then adds the window start-error sentence to any failure.
-pub fn start_engine_process(engine: &EngineProcess) -> Result<String, String> {
+pub fn start_engine_process(engine: &EngineProcess) -> Result<Value, String> {
     start_engine_process_detail(engine).map_err(with_engine_unavailable_message)
 }
 
 // Starts the Python engine and waits until it writes the ready JSON line.
-fn start_engine_process_detail(engine: &EngineProcess) -> Result<String, String> {
+fn start_engine_process_detail(engine: &EngineProcess) -> Result<Value, String> {
     require_python_312()?;
 
     let mut child_slot = lock_engine_child(engine)?;
     if child_slot.is_some() {
-        return stored_tokenizer_state(engine);
+        return stored_start_state(engine);
     }
 
     let mut child = spawn_engine_process()?;
-    let (reader, tokenizer) = wait_for_ready_line(&mut child)?;
+    let (reader, tokenizer, model) = wait_for_ready_line(&mut child)?;
     let stdin = take_engine_stdin(&mut child)?;
-    store_running_engine(engine, &mut child_slot, child, stdin, reader, tokenizer)
+    store_running_engine(
+        engine,
+        &mut child_slot,
+        child,
+        stdin,
+        reader,
+        tokenizer,
+        model,
+    )
 }
 
 // Writes one JSON request line to the running engine.
@@ -322,6 +374,9 @@ pub fn stop_engine_process(engine: &EngineProcess) {
         }
         if let Ok(mut tokenizer_slot) = engine.tokenizer.lock() {
             tokenizer_slot.take();
+        }
+        if let Ok(mut model_slot) = engine.model.lock() {
+            model_slot.take();
         }
         if let Some(mut child) = child_slot.take() {
             abort_child(&mut child);

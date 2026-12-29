@@ -16,12 +16,15 @@ def configure_stdio() -> None:
         stream.reconfigure(encoding="utf-8")
 
 
+EngineMessage = dict[str, str | int | list[dict[str, str]]]
+
+
 # Writes one JSON object as a single stdout line so the window can read it.
-def write_message(message: dict[str, str | int]) -> None:
+def write_message(message: EngineMessage) -> None:
     print(json.dumps(message), flush=True)
 
 
-# Tells the window that the engine process has started, and whether the tokenizer is present.
+# Tells the window that the engine process has started, and whether the tokenizer and model are present.
 def write_ready() -> None:
     write_message(start_status())
 
@@ -32,7 +35,7 @@ def error_reply(message: str) -> dict[str, str]:
 
 
 # Turns one stdin JSON line into an anonymise result, an error reply, or nothing.
-def handle_request_line(line: str) -> dict[str, str | int] | None:
+def handle_request_line(line: str) -> EngineMessage | None:
     stripped = line.strip()
     if stripped == "":
         return None

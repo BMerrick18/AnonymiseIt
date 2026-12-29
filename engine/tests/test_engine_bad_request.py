@@ -42,7 +42,10 @@ def read_engine_line(process: subprocess.Popen[str]) -> str:
 
 
 # Writes one stdin line and returns the next JSON reply from the engine.
-def read_engine_reply(process: subprocess.Popen[str], line: str) -> dict[str, str | int]:
+def read_engine_reply(
+    process: subprocess.Popen[str],
+    line: str,
+) -> dict[str, str | int | list[dict[str, str]]]:
     assert process.stdin is not None
     process.stdin.write(line + "\n")
     process.stdin.flush()
@@ -72,7 +75,7 @@ def test_invalid_json_line_writes_error_and_engine_still_answers() -> None:
         "type": "error",
         "message": "The engine request was not JSON.",
     }
-    assert next_reply["type"] == "within_limit"
+    assert next_reply["type"] == "anonymised"
 
 
 # Checks that a JSON line that is not an anonymise request writes an error reply and the engine still answers.
@@ -91,4 +94,4 @@ def test_unknown_request_writes_error_and_engine_still_answers() -> None:
         "type": "error",
         "message": "The engine request was not an anonymise request.",
     }
-    assert next_reply["type"] == "within_limit"
+    assert next_reply["type"] == "anonymised"
