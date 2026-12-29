@@ -5,11 +5,15 @@ use std::sync::{Mutex, MutexGuard};
 
 use serde_json::Value;
 
+const ENGINE_UNAVAILABLE_MESSAGE: &str =
+    "Python 3.12 is missing, or the engine could not start.";
+
 // Holds the running Python engine so later tickets can send it JSON messages.
 pub struct EngineProcess {
     child: Mutex<Option<Child>>,
     stdin: Mutex<Option<ChildStdin>>,
     stdout: Mutex<Option<BufReader<ChildStdout>>>,
+    tokenizer: Mutex<Option<String>>,
 }
 
 impl EngineProcess {
@@ -19,8 +23,14 @@ impl EngineProcess {
             child: Mutex::new(None),
             stdin: Mutex::new(None),
             stdout: Mutex::new(None),
+            tokenizer: Mutex::new(None),
         }
     }
+}
+
+// Adds the window start-error sentence in front of a specific start failure.
+fn with_engine_unavailable_message(detail: String) -> String {
+    format!("{ENGINE_UNAVAILABLE_MESSAGE} {detail}")
 }
 
 // Returns the repository root used by local development.
@@ -87,6 +97,37 @@ fn hide_engine_console(command: &mut Command) {
     }
 }
 
+// Checks that the local .venv Python is version 3.12.
+fn require_python_312() -> Result<(), String> {
+    let python = venv_python(&repo_root());
+    if !python.is_file() {
+        return Err("local .venv Python was not found".to_string());
+    }
+
+    let mut command = Command::new(&python);
+    command.args([
+        "-c",
+        "import sys; print(sys.version_info[0], sys.version_info[1])",
+    ]);
+    hide_engine_console(&mut command);
+
+    let output = command
+        .output()
+        .map_err(|error| format!("could not check the Python version: {error}"))?;
+    if !output.status.success() {
+        return Err("could not check the Python version".to_string());
+    }
+
+    let version = String::from_utf8_lossy(&output.stdout);
+    if version.trim() != "3 12" {
+        return Err(format!(
+            "local .venv Python is {}, not 3.12",
+            version.trim()
+        ));
+    }
+    Ok(())
+}
+
 // Starts the Python engine process with piped standard streams.
 fn spawn_engine_process() -> Result<Child, String> {
     engine_command()
@@ -138,14 +179,27 @@ fn require_ready_type(ready: &Value, child: &mut Child) -> Result<(), String> {
     Ok(())
 }
 
+// Reads whether the ready message says the tokenizer file is present.
+fn tokenizer_state(ready: &Value, child: &mut Child) -> Result<String, String> {
+    match ready.get("tokenizer").and_then(Value::as_str) {
+        Some("present") => Ok("present".to_string()),
+        Some("missing") => Ok("missing".to_string()),
+        _ => {
+            abort_child(child);
+            Err("engine ready message did not include tokenizer state".to_string())
+        }
+    }
+}
+
 // Waits until the engine writes the ready JSON line.
-fn wait_for_ready_line(child: &mut Child) -> Result<BufReader<ChildStdout>, String> {
+fn wait_for_ready_line(child: &mut Child) -> Result<(BufReader<ChildStdout>, String), String> {
     let stdout = take_engine_stdout(child)?;
     let mut reader = BufReader::new(stdout);
     let ready_line = read_engine_line(&mut reader, child)?;
     let ready = parse_ready_message(ready_line.trim(), child)?;
     require_ready_type(&ready, child)?;
-    Ok(reader)
+    let tokenizer = tokenizer_state(&ready, child)?;
+    Ok((reader, tokenizer))
 }
 
 // Takes the piped stdin handle from the running engine.
@@ -166,24 +220,46 @@ fn store_running_engine(
     child: Child,
     stdin: ChildStdin,
     reader: BufReader<ChildStdout>,
-) -> Result<(), String> {
+    tokenizer: String,
+) -> Result<String, String> {
     *engine.stdin.lock().map_err(|error| error.to_string())? = Some(stdin);
     *engine.stdout.lock().map_err(|error| error.to_string())? = Some(reader);
+    *engine
+        .tokenizer
+        .lock()
+        .map_err(|error| error.to_string())? = Some(tokenizer.clone());
     *child_slot = Some(child);
-    Ok(())
+    Ok(tokenizer)
+}
+
+// Returns the tokenizer state stored for an engine that is already running.
+fn stored_tokenizer_state(engine: &EngineProcess) -> Result<String, String> {
+    engine
+        .tokenizer
+        .lock()
+        .map_err(|error| error.to_string())?
+        .clone()
+        .ok_or_else(|| "engine tokenizer state was not stored".to_string())
+}
+
+// Starts the Python engine, then adds the window start-error sentence to any failure.
+pub fn start_engine_process(engine: &EngineProcess) -> Result<String, String> {
+    start_engine_process_detail(engine).map_err(with_engine_unavailable_message)
 }
 
 // Starts the Python engine and waits until it writes the ready JSON line.
-pub fn start_engine_process(engine: &EngineProcess) -> Result<(), String> {
+fn start_engine_process_detail(engine: &EngineProcess) -> Result<String, String> {
+    require_python_312()?;
+
     let mut child_slot = lock_engine_child(engine)?;
     if child_slot.is_some() {
-        return Ok(());
+        return stored_tokenizer_state(engine);
     }
 
     let mut child = spawn_engine_process()?;
-    let reader = wait_for_ready_line(&mut child)?;
+    let (reader, tokenizer) = wait_for_ready_line(&mut child)?;
     let stdin = take_engine_stdin(&mut child)?;
-    store_running_engine(engine, &mut child_slot, child, stdin, reader)
+    store_running_engine(engine, &mut child_slot, child, stdin, reader, tokenizer)
 }
 
 // Stops the Python engine when the window closes.
@@ -194,6 +270,9 @@ pub fn stop_engine_process(engine: &EngineProcess) {
         }
         if let Ok(mut stdout_slot) = engine.stdout.lock() {
             stdout_slot.take();
+        }
+        if let Ok(mut tokenizer_slot) = engine.tokenizer.lock() {
+            tokenizer_slot.take();
         }
         if let Some(mut child) = child_slot.take() {
             abort_child(&mut child);

@@ -1,8 +1,13 @@
-import type { Engine } from "../engine";
+import type { Engine, EngineStartResult } from "../engine";
+
+type FakeEngineOptions = {
+  startResult?: EngineStartResult;
+};
 
 // A stand-in engine for screen tests. It never starts a Python process.
-export function createFakeEngine(): Engine {
+export function createFakeEngine(options: FakeEngineOptions = {}): Engine {
+  const startResult = options.startResult ?? { status: "ready" };
   return {
-    start: async () => undefined,
+    start: async () => startResult,
   };
 }

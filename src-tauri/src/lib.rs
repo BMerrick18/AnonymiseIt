@@ -5,7 +5,7 @@ use tauri::{Manager, RunEvent};
 
 // Starts the Python engine for the open window.
 #[tauri::command]
-fn start_engine(engine: tauri::State<EngineProcess>) -> Result<(), String> {
+fn start_engine(engine: tauri::State<EngineProcess>) -> Result<String, String> {
     start_engine_process(&engine)
 }
 
