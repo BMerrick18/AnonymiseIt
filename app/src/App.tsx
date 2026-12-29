@@ -18,6 +18,7 @@ export function App({ engine }: AppProps) {
   const [paste, setPaste] = useState("");
   const [engineReady, setEngineReady] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  const [tooLongMessage, setTooLongMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,16 +57,43 @@ export function App({ engine }: AppProps) {
 
   const anonymiseEnabled = engineReady && pasteHasText(paste);
 
+  // Counts tokens for the current paste and rejects it when it is over the limit.
+  async function anonymisePaste() {
+    try {
+      const result = await engine.anonymise(paste);
+      if (result.status === "failed") {
+        return;
+      }
+      if (result.status === "too_long") {
+        setTooLongMessage(
+          `This paste is ${result.tokenCount} tokens. The limit is ${result.tokenLimit} tokens.`,
+        );
+        return;
+      }
+      setTooLongMessage(null);
+    } catch {
+      return;
+    }
+  }
+
   return (
     <main>
       {startError ? <p role="alert">{startError}</p> : null}
+      {tooLongMessage ? <p role="alert">{tooLongMessage}</p> : null}
       <label htmlFor="paste-box">Paste</label>
+      <p>2048 tokens, approximately 7,000 characters</p>
       <textarea
         id="paste-box"
         value={paste}
         onChange={(event) => setPaste(event.target.value)}
       />
-      <button type="button" disabled={!anonymiseEnabled}>
+      <button
+        type="button"
+        disabled={!anonymiseEnabled}
+        onClick={() => {
+          void anonymisePaste();
+        }}
+      >
         Anonymise
       </button>
 

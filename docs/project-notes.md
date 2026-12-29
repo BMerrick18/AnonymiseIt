@@ -183,6 +183,8 @@ The first version keeps no database. The placeholder mapping stays in memory for
 - Python lint: Ruff. From `engine`, run the `.venv` Python with `-m ruff check .`
 - Screen lint: ESLint. From `app`, run `npm run lint`
 - Screen tests: Vitest and React Testing Library
+- Window tests talk to a fake engine.
+- Tauri engine tests mock `invoke` and call `createTauriEngine()`. They check that only a complete `too_long` reply or a `within_limit` reply counts as success, and that an invoke failure becomes a `failed` result. This extra seam was agreed after the issue 28 review.
 - Tauri lint: Clippy. From `src-tauri`, run `cargo clippy --all-targets -- -D warnings`
 - Pytest uses a small fake detector. The running app never loads that fake detector.
 - Engine tests run without `model.onnx`.

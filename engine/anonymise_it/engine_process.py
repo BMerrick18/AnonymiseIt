@@ -1,7 +1,13 @@
 import json
 import sys
 
+from anonymise_it.anonymise import anonymise
 from anonymise_it.start import start_status
+
+ANONYMISE_TYPE = "anonymise"
+ERROR_TYPE = "error"
+INVALID_JSON_MESSAGE = "The engine request was not JSON."
+UNKNOWN_REQUEST_MESSAGE = "The engine request was not an anonymise request."
 
 
 # Reads and writes JSON as UTF-8, including when Windows pipes would use another encoding.
@@ -11,7 +17,7 @@ def configure_stdio() -> None:
 
 
 # Writes one JSON object as a single stdout line so the window can read it.
-def write_message(message: dict[str, str]) -> None:
+def write_message(message: dict[str, str | int]) -> None:
     print(json.dumps(message), flush=True)
 
 
@@ -20,14 +26,38 @@ def write_ready() -> None:
     write_message(start_status())
 
 
-# Waits until the window closes the engine input, then stops.
-def wait_until_input_closes() -> None:
-    for _line in sys.stdin:
-        continue
+# Builds one engine error reply with a short English message.
+def error_reply(message: str) -> dict[str, str]:
+    return {"type": ERROR_TYPE, "message": message}
 
 
-# Starts the engine: announce ready, then stay alive until stdin closes.
+# Turns one stdin JSON line into an anonymise result, an error reply, or nothing.
+def handle_request_line(line: str) -> dict[str, str | int] | None:
+    stripped = line.strip()
+    if stripped == "":
+        return None
+    try:
+        request = json.loads(stripped)
+    except json.JSONDecodeError:
+        return error_reply(INVALID_JSON_MESSAGE)
+    if not isinstance(request, dict) or request.get("type") != ANONYMISE_TYPE:
+        return error_reply(UNKNOWN_REQUEST_MESSAGE)
+    paste = request.get("text", "")
+    if not isinstance(paste, str):
+        paste = ""
+    return anonymise(paste)
+
+
+# Reads anonymise requests until the window closes the engine input.
+def serve_requests() -> None:
+    for line in sys.stdin:
+        result = handle_request_line(line)
+        if result is not None:
+            write_message(result)
+
+
+# Starts the engine: announce ready, then answer anonymise requests until stdin closes.
 def run_engine_process() -> None:
     configure_stdio()
     write_ready()
-    wait_until_input_closes()
+    serve_requests()
