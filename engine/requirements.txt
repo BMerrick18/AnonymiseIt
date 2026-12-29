@@ -1,2 +1,3 @@
 pytest
 ruff==0.17.8
+tokenizers>=1.0

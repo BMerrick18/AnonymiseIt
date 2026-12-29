@@ -77,6 +77,8 @@ Create the local Python environment from the repository root:
 python -m venv .venv
 ```
 
+The engine requirements include the tokenizer library used to count paste tokens.
+
 On Windows:
 
 ```text
@@ -107,14 +109,14 @@ The window title is AnonymiseIt. The paste box accepts text. Anonymise stays dis
 
 If Python 3.12 is missing or the engine cannot start, the window shows an error and Anonymise stays unavailable. If `tokenizer/tokenizer.json` is missing, the window still opens, Anonymise stays disabled, and the window says the tokenizer is missing.
 
-This slice starts the engine and opens the window. Detection, the paste limit, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
+This slice starts the engine, opens the window, and rejects a paste over 2048 tokens. Detection, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
 
 ## Tests
 
 - Python lint: from `engine`, run the `.venv` Python with `-m ruff check .`
 - Python: from `engine`, run the `.venv` Python with `-m pytest`
 - Screen lint: from `app`, run `npm run lint`
-- Screens: from `app`, run `npm test`
+- Screens: from `app`, run `npm test`. These tests cover the window with a fake engine, and the Tauri engine with a mocked `invoke`.
 - Typecheck: from `app`, run `npm run typecheck`
 - Tauri lint: from `src-tauri`, run `cargo clippy --all-targets -- -D warnings`
 - Tauri shell: from `src-tauri`, run `cargo check`

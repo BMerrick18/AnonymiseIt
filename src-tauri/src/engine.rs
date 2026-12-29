@@ -1,4 +1,4 @@
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Mutex, MutexGuard};
@@ -14,6 +14,7 @@ pub struct EngineProcess {
     stdin: Mutex<Option<ChildStdin>>,
     stdout: Mutex<Option<BufReader<ChildStdout>>>,
     tokenizer: Mutex<Option<String>>,
+    conversation: Mutex<()>,
 }
 
 impl EngineProcess {
@@ -24,6 +25,7 @@ impl EngineProcess {
             stdin: Mutex::new(None),
             stdout: Mutex::new(None),
             tokenizer: Mutex::new(None),
+            conversation: Mutex::new(()),
         }
     }
 }
@@ -59,6 +61,14 @@ fn abort_child(child: &mut Child) {
 // Locks the stored engine child, or reports a lock error.
 fn lock_engine_child(engine: &EngineProcess) -> Result<MutexGuard<'_, Option<Child>>, String> {
     engine.child.lock().map_err(|error| error.to_string())
+}
+
+// Locks the anonymise conversation so the next call waits for this write-then-read.
+fn lock_engine_conversation(engine: &EngineProcess) -> Result<MutexGuard<'_, ()>, String> {
+    engine
+        .conversation
+        .lock()
+        .map_err(|error| error.to_string())
 }
 
 // Builds the command that starts the local Python engine.
@@ -260,6 +270,45 @@ fn start_engine_process_detail(engine: &EngineProcess) -> Result<String, String>
     let (reader, tokenizer) = wait_for_ready_line(&mut child)?;
     let stdin = take_engine_stdin(&mut child)?;
     store_running_engine(engine, &mut child_slot, child, stdin, reader, tokenizer)
+}
+
+// Writes one JSON request line to the running engine.
+fn write_engine_request(engine: &EngineProcess, request: &Value) -> Result<(), String> {
+    let mut stdin_slot = engine.stdin.lock().map_err(|error| error.to_string())?;
+    let stdin = stdin_slot
+        .as_mut()
+        .ok_or_else(|| "engine stdin was not available".to_string())?;
+    let mut line = request.to_string();
+    line.push('\n');
+    stdin
+        .write_all(line.as_bytes())
+        .map_err(|error| format!("could not send the anonymise request: {error}"))?;
+    stdin
+        .flush()
+        .map_err(|error| format!("could not send the anonymise request: {error}"))
+}
+
+// Reads one JSON response line from the running engine.
+fn read_engine_response(engine: &EngineProcess) -> Result<Value, String> {
+    let mut stdout_slot = engine.stdout.lock().map_err(|error| error.to_string())?;
+    let reader = stdout_slot
+        .as_mut()
+        .ok_or_else(|| "engine stdout was not available".to_string())?;
+    let mut response_line = String::new();
+    reader
+        .read_line(&mut response_line)
+        .map_err(|error| format!("could not read the anonymise result: {error}"))?;
+    serde_json::from_str(response_line.trim())
+        .map_err(|error| format!("engine anonymise result was not JSON: {error}"))
+}
+
+// Sends the paste to the Python engine and returns the anonymise result.
+pub fn anonymise_paste(engine: &EngineProcess, text: &str) -> Result<Value, String> {
+    start_engine_process(engine)?;
+    let _conversation = lock_engine_conversation(engine)?;
+    let request = serde_json::json!({ "type": "anonymise", "text": text });
+    write_engine_request(engine, &request)?;
+    read_engine_response(engine)
 }
 
 // Stops the Python engine when the window closes.

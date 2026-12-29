@@ -4,7 +4,7 @@ This file lives in the repo being set up. Skills that publish or read issues use
 
 ## Project notes
 
-Read `docs/project-notes.md` before changing the app, the repo shape, or the agreed defaults. The public app description is in `README.md`.
+Read `docs/project-notes.md` before changing the app, the repo shape, or the agreed defaults. The public app description is in `README.md`. Test seams, including the Tauri engine seam agreed after the issue 28 review, are listed in the Tests section of `docs/project-notes.md`.
 
 ## Issue tracker
 
