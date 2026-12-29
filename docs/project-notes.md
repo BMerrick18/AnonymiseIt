@@ -23,7 +23,10 @@ The long-run shape is an offline desktop app:
 - Tauri is the Mac and Windows shell.
 - Developers create a local `.venv`. Tauri starts that Python engine.
 - The window and the engine exchange JSON messages over standard input and output.
-- Exact JSON field names wait for the build tickets.
+- The engine ready line is `{"type":"ready","tokenizer":"present"|"missing","model":"present"|"missing"}`.
+- An anonymise request is `{"type":"anonymise","text":"..."}`.
+- A successful anonymise reply is `{"type":"anonymised","text":"...","replacements":[{"original":"...","placeholder":"[EMAIL]"}]}`.
+- A too-long reply stays `{"type":"too_long","token_count":...,"token_limit":2048}`.
 - The installed app runs no local web API.
 - The running app makes no network calls and has no telemetry.
 - A bundled sidecar waits for the later Mac and Windows installer.
@@ -184,7 +187,7 @@ The first version keeps no database. The placeholder mapping stays in memory for
 - Screen lint: ESLint. From `app`, run `npm run lint`
 - Screen tests: Vitest and React Testing Library
 - Window tests talk to a fake engine.
-- Tauri engine tests mock `invoke` and call `createTauriEngine()`. They check that only a complete `too_long` reply or a `within_limit` reply counts as success, and that an invoke failure becomes a `failed` result. This extra seam was agreed after the issue 28 review.
+- Tauri engine tests mock `invoke` and call `createTauriEngine()`. They check that only a complete `too_long` reply or a complete `anonymised` reply counts as success, and that an invoke failure becomes a `failed` result. This extra seam was agreed after the issue 28 review.
 - Tauri lint: Clippy. From `src-tauri`, run `cargo clippy --all-targets -- -D warnings`
 - Pytest uses a small fake detector. The running app never loads that fake detector.
 - Engine tests run without `model.onnx`.

@@ -13,7 +13,11 @@ HIDDEN_TOKENIZER_FILE = TOKENIZER_FILE.with_name("tokenizer.json.pytest-hidden")
 
 # Checks that a missing tokenizer file is reported as a missing-tokenizer result.
 def test_missing_tokenizer_result(tmp_path: Path) -> None:
-    assert start_status(tmp_path) == {"type": "ready", "tokenizer": "missing"}
+    assert start_status(tmp_path) == {
+        "type": "ready",
+        "tokenizer": "missing",
+        "model": "missing",
+    }
 
 
 # Hides the real tokenizer file for one test, then puts it back.
@@ -29,4 +33,6 @@ def hidden_tokenizer() -> Iterator[None]:
 
 # Starts the engine process with the tokenizer absent and checks the ready line.
 def test_engine_process_reports_missing_tokenizer(hidden_tokenizer: None) -> None:
-    assert read_engine_start_message() == {"type": "ready", "tokenizer": "missing"}
+    ready = read_engine_start_message()
+    assert ready["type"] == "ready"
+    assert ready["tokenizer"] == "missing"

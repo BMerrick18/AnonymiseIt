@@ -46,13 +46,23 @@ test("a complete too-long reply becomes a too-long result", async () => {
   });
 });
 
-// Checks that a within-limit reply becomes a within-limit window result.
-test("a within-limit reply becomes a within-limit result", async () => {
-  invokeMock.mockResolvedValue({ type: "within_limit", token_count: 8 });
+// Checks that a complete anonymised reply becomes an anonymised window result.
+test("a complete anonymised reply becomes an anonymised result", async () => {
+  invokeMock.mockResolvedValue({
+    type: "anonymised",
+    text: "Write to [EMAIL] today.",
+    replacements: [{ original: "ben@example.com", placeholder: "[EMAIL]" }],
+  });
 
-  const result = await createTauriEngine().anonymise("Patient lives in Leeds.");
+  const result = await createTauriEngine().anonymise(
+    "Write to ben@example.com today.",
+  );
 
-  expect(result).toEqual({ status: "within_limit" });
+  expect(result).toEqual({
+    status: "anonymised",
+    text: "Write to [EMAIL] today.",
+    replacements: [{ original: "ben@example.com", placeholder: "[EMAIL]" }],
+  });
 });
 
 // Checks that an error reply becomes a failed window result.
@@ -80,6 +90,39 @@ test("an incomplete too-long reply becomes a failed result", async () => {
     status: "failed",
     message: "The engine reply was not a complete anonymise result.",
   });
+});
+
+// Checks that an anonymised reply missing its text becomes a failed window result.
+test("an incomplete anonymised reply becomes a failed result", async () => {
+  invokeMock.mockResolvedValue({
+    type: "anonymised",
+    replacements: [],
+  });
+
+  const result = await createTauriEngine().anonymise("Patient lives in Leeds.");
+
+  expect(result).toEqual({
+    status: "failed",
+    message: "The engine reply was not a complete anonymise result.",
+  });
+});
+
+// Checks that a ready start with a missing model still opens Anonymise.
+test("a ready start reports a missing identifier model", async () => {
+  invokeMock.mockResolvedValue({ tokenizer: "present", model: "missing" });
+
+  const result = await createTauriEngine().start();
+
+  expect(result).toEqual({ status: "ready", model: "missing" });
+});
+
+// Checks that a missing tokenizer start result stays a missing-tokenizer window result.
+test("a missing tokenizer start result stays tokenizer missing", async () => {
+  invokeMock.mockResolvedValue({ tokenizer: "missing", model: "missing" });
+
+  const result = await createTauriEngine().start();
+
+  expect(result).toEqual({ status: "tokenizer_missing" });
 });
 
 // Checks that a Tauri invoke failure becomes a failed result and does not throw.
