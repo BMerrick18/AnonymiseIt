@@ -5,7 +5,6 @@ from pathlib import Path
 
 from anonymise_it.start import start_status
 
-
 ENGINE_ROOT = Path(__file__).resolve().parents[1]
 
 

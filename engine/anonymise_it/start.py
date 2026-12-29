@@ -1,6 +1,5 @@
 from pathlib import Path
 
-
 READY_TYPE = "ready"
 TOKENIZER_MISSING = "missing"
 TOKENIZER_PRESENT = "present"

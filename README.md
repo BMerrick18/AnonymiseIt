@@ -111,10 +111,15 @@ This slice starts the engine and opens the window. Detection, the paste limit, t
 
 ## Tests
 
+- Python lint: from `engine`, run the `.venv` Python with `-m ruff check .`
 - Python: from `engine`, run the `.venv` Python with `-m pytest`
 - Screens: from `app`, run `npm test`
+- Typecheck: from `app`, run `npm run typecheck`
+- Tauri shell: from `src-tauri`, run `cargo check`
 
-GitHub Actions run those tests on push and pull request, on `ubuntu-latest`, without `model.onnx`.
+On Windows, the `.venv` Python is `.\.venv\Scripts\python.exe`. On Mac, it is `.venv/bin/python`.
+
+GitHub Actions run Ruff, pytest, TypeScript typecheck, Vitest and React Testing Library, and `cargo check` on pull requests and on pushes to `main`, on `ubuntu-latest`, without `model.onnx`. The Python job is named `pytest and Ruff`.
 
 ## Licence
 

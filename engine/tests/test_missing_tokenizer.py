@@ -2,10 +2,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-
-from anonymise_it.start import start_status
 from test_engine_start import read_engine_start_message
 
+from anonymise_it.start import start_status
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOKENIZER_FILE = REPO_ROOT / "tokenizer" / "tokenizer.json"
