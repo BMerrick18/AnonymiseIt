@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 import { createFakeEngine } from "./test/fake_engine";
@@ -32,7 +32,9 @@ test("Anonymise becomes available when the paste box contains text", async () =>
 
   await user.type(screen.getByLabelText("Paste"), "Patient lives in Leeds.");
 
-  expect(screen.getByRole("button", { name: "Anonymise" })).toBeEnabled();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Anonymise" })).toBeEnabled();
+  });
 });
 
 // Checks that the paste box accepts typed text.
@@ -57,4 +59,52 @@ test("the window shows the first-version controls", () => {
     screen.getByRole("checkbox", { name: "I have checked the redaction" }),
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+});
+
+// Checks that a missing engine shows an error and Anonymise stays unavailable.
+test("a missing engine shows an error and Anonymise stays unavailable", async () => {
+  const user = userEvent.setup();
+  render(
+    <App
+      engine={createFakeEngine({
+        startResult: {
+          status: "engine_unavailable",
+          message:
+            "Python 3.12 is missing, or the engine could not start. could not start the Python engine: program not found",
+        },
+      })}
+    />,
+  );
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Python 3.12 is missing, or the engine could not start.",
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "could not start the Python engine: program not found",
+  );
+
+  await user.type(screen.getByLabelText("Paste"), "Patient lives in Leeds.");
+
+  expect(screen.getByRole("button", { name: "Anonymise" })).toBeDisabled();
+});
+
+// Checks that a missing tokenizer still opens the window and keeps Anonymise disabled.
+test("a missing tokenizer still opens the window, keeps Anonymise disabled, and says the tokenizer is missing", async () => {
+  const user = userEvent.setup();
+  render(
+    <App
+      engine={createFakeEngine({
+        startResult: { status: "tokenizer_missing" },
+      })}
+    />,
+  );
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "The tokenizer is missing.",
+  );
+  expect(screen.getByLabelText("Paste")).toBeInTheDocument();
+
+  await user.type(screen.getByLabelText("Paste"), "Patient lives in Leeds.");
+
+  expect(screen.getByRole("button", { name: "Anonymise" })).toBeDisabled();
 });

@@ -1,8 +1,7 @@
 import json
 import sys
 
-
-READY_MESSAGE = {"type": "ready"}
+from anonymise_it.start import start_status
 
 
 # Reads and writes JSON as UTF-8, including when Windows pipes would use another encoding.
@@ -16,9 +15,9 @@ def write_message(message: dict[str, str]) -> None:
     print(json.dumps(message), flush=True)
 
 
-# Tells the window that the engine process has started.
+# Tells the window that the engine process has started, and whether the tokenizer is present.
 def write_ready() -> None:
-    write_message(READY_MESSAGE)
+    write_message(start_status())
 
 
 # Waits until the window closes the engine input, then stops.

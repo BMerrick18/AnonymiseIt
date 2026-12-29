@@ -105,7 +105,9 @@ npm --prefix app exec -- tauri dev
 
 The window title is AnonymiseIt. The paste box accepts text. Anonymise stays disabled until the paste box contains some non-whitespace text.
 
-This first walking skeleton starts the engine and opens the window. Detection, the paste limit, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
+If Python 3.12 is missing or the engine cannot start, the window shows an error and Anonymise stays unavailable. If `tokenizer/tokenizer.json` is missing, the window still opens, Anonymise stays disabled, and the window says the tokenizer is missing.
+
+This slice starts the engine and opens the window. Detection, the paste limit, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
 
 ## Tests
 
