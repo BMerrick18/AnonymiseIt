@@ -2,6 +2,8 @@ name: Tests
 
 on:
   push:
+    branches:
+      - main
   pull_request:
 
 permissions:
@@ -9,7 +11,7 @@ permissions:
 
 jobs:
   pytest:
-    name: pytest
+    name: pytest and Ruff
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -23,12 +25,16 @@ jobs:
       - name: Install engine test libraries
         run: python -m pip install -r engine/requirements.txt
 
+      - name: Run Ruff
+        working-directory: engine
+        run: python -m ruff check .
+
       - name: Run pytest
         working-directory: engine
         run: python -m pytest -q
 
   vitest:
-    name: Vitest and React Testing Library
+    name: Typecheck, Vitest, and React Testing Library
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -45,6 +51,32 @@ jobs:
         working-directory: app
         run: npm ci
 
+      - name: Typecheck screens
+        working-directory: app
+        run: npm run typecheck
+
       - name: Run Vitest
         working-directory: app
         run: npm test
+
+  cargo-check:
+    name: cargo check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Tauri Linux packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Create frontend dist folder
+        run: mkdir -p app/dist
+
+      - name: Check the Tauri shell
+        working-directory: src-tauri
+        run: cargo check

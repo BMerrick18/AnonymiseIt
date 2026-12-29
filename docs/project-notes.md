@@ -180,10 +180,11 @@ The first version keeps no database. The placeholder mapping stays in memory for
 ## Tests
 
 - Python tests: pytest
+- Python lint: Ruff. From `engine`, run the `.venv` Python with `-m ruff check .`
 - Screen tests: Vitest and React Testing Library
 - Pytest uses a small fake detector. The running app never loads that fake detector.
 - Engine tests run without `model.onnx`.
-- GitHub Actions run pytest, Vitest, and React Testing Library on push and pull request, on `ubuntu-latest`, without `model.onnx`.
+- GitHub Actions run Ruff, pytest, TypeScript typecheck, Vitest and React Testing Library, and `cargo check` on pull requests and on pushes to `main`, on `ubuntu-latest`, without `model.onnx`. The Python job is named `pytest and Ruff`.
 - The README says a clone without `model.onnx` runs the UK rules until the real model file is placed in `models`.
 
 ## Developer setup
