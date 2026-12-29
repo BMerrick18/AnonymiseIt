@@ -34,7 +34,7 @@ jobs:
         run: python -m pytest -q
 
   vitest:
-    name: Typecheck, Vitest, and React Testing Library
+    name: ESLint, typecheck, Vitest, and React Testing Library
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -51,6 +51,10 @@ jobs:
         working-directory: app
         run: npm ci
 
+      - name: Run ESLint
+        working-directory: app
+        run: npm run lint
+
       - name: Typecheck screens
         working-directory: app
         run: npm run typecheck
@@ -60,7 +64,7 @@ jobs:
         run: npm test
 
   cargo-check:
-    name: cargo check
+    name: cargo check and Clippy
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -73,9 +77,15 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
       - name: Create frontend dist folder
         run: mkdir -p app/dist
+
+      - name: Run Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: Check the Tauri shell
         working-directory: src-tauri

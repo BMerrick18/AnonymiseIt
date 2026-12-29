@@ -181,10 +181,12 @@ The first version keeps no database. The placeholder mapping stays in memory for
 
 - Python tests: pytest
 - Python lint: Ruff. From `engine`, run the `.venv` Python with `-m ruff check .`
+- Screen lint: ESLint. From `app`, run `npm run lint`
 - Screen tests: Vitest and React Testing Library
+- Tauri lint: Clippy. From `src-tauri`, run `cargo clippy --all-targets -- -D warnings`
 - Pytest uses a small fake detector. The running app never loads that fake detector.
 - Engine tests run without `model.onnx`.
-- GitHub Actions run Ruff, pytest, TypeScript typecheck, Vitest and React Testing Library, and `cargo check` on pull requests and on pushes to `main`, on `ubuntu-latest`, without `model.onnx`. The Python job is named `pytest and Ruff`.
+- GitHub Actions run Ruff, pytest, ESLint, TypeScript typecheck, Vitest and React Testing Library, Clippy, and `cargo check` on pull requests and on pushes to `main`, on `ubuntu-latest`, without `model.onnx`. The Python job is named `pytest and Ruff`. The screen job is named `ESLint, typecheck, Vitest, and React Testing Library`. The Tauri job is named `cargo check and Clippy`.
 - The README says a clone without `model.onnx` runs the UK rules until the real model file is placed in `models`.
 
 ## Developer setup

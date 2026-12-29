@@ -113,13 +113,15 @@ This slice starts the engine and opens the window. Detection, the paste limit, t
 
 - Python lint: from `engine`, run the `.venv` Python with `-m ruff check .`
 - Python: from `engine`, run the `.venv` Python with `-m pytest`
+- Screen lint: from `app`, run `npm run lint`
 - Screens: from `app`, run `npm test`
 - Typecheck: from `app`, run `npm run typecheck`
+- Tauri lint: from `src-tauri`, run `cargo clippy --all-targets -- -D warnings`
 - Tauri shell: from `src-tauri`, run `cargo check`
 
 On Windows, the `.venv` Python is `.\.venv\Scripts\python.exe`. On Mac, it is `.venv/bin/python`.
 
-GitHub Actions run Ruff, pytest, TypeScript typecheck, Vitest and React Testing Library, and `cargo check` on pull requests and on pushes to `main`, on `ubuntu-latest`, without `model.onnx`. The Python job is named `pytest and Ruff`.
+GitHub Actions run Ruff, pytest, ESLint, TypeScript typecheck, Vitest and React Testing Library, Clippy, and `cargo check` on pull requests and on pushes to `main`, on `ubuntu-latest`, without `model.onnx`. The Python job is named `pytest and Ruff`. The screen job is named `ESLint, typecheck, Vitest, and React Testing Library`. The Tauri job is named `cargo check and Clippy`.
 
 ## Licence
 

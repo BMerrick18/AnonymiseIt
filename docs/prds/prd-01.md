@@ -4,6 +4,8 @@ This PRD is the agreed first-build spec. Review and edit this file before ticket
 
 `docs/project-notes.md` stays the repo design notes until this PRD is reviewed. After that review, those notes will be updated to match this file.
 
+Later agreed work added linting. That spec is `docs/prds/prd-02.md`. The Ruff, ESLint, and Clippy commands, config, and CI steps now in this repo are intentional. They are not a mistake against this first-build spec.
+
 ## Problem
 
 People need to paste private text, remove identifiers on their own computer, check the result, and copy a cleaned version. The first users are developers who clone the public GitHub repo and run the app locally.
@@ -192,6 +194,7 @@ The first version keeps no database. The placeholder mapping stays in memory for
 - Pytest uses a small fake detector. The running app never loads that fake detector.
 - Engine tests run without `model.onnx`.
 - GitHub Actions run pytest, Vitest, and React Testing Library on push and pull request, on `ubuntu-latest`, without `model.onnx`.
+- Later work added linting. Python lint uses Ruff. Screen lint uses ESLint. Tauri lint uses Clippy. Those checks, and the later CI jobs, are recorded in `docs/prds/prd-02.md`. They belong in the repo.
 - The README says a clone without `model.onnx` runs the UK rules until the real model file is placed in `models`.
 
 ## Developer setup
