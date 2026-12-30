@@ -1,4 +1,5 @@
 from anonymise_it.countries.uk.emails import find_email_spans
+from anonymise_it.countries.uk.ips import find_ip_spans
 from anonymise_it.countries.uk.nhs_numbers import find_nhs_number_spans
 from anonymise_it.countries.uk.ni_numbers import find_ni_number_spans
 from anonymise_it.countries.uk.phones import find_phone_spans
@@ -67,17 +68,25 @@ def find_uk_rule_spans(paste: str) -> list[dict[str, int | str]]:
     ni_number_spans = find_ni_number_spans(paste)
     nhs_number_spans = find_nhs_number_spans(paste)
     url_spans = find_url_spans(paste)
+    ip_spans = find_ip_spans(paste)
 
     # A longer URL beats an email. An email of the same or greater length beats a URL.
     kept_email_spans = spans_outside_longer(url_spans, email_spans)
     kept_url_spans = spans_outside(kept_email_spans, url_spans)
     kept_email_and_url_spans = kept_email_spans + kept_url_spans
 
-    # Emails and URLs beat postcodes, phones, National Insurance numbers, and NHS numbers.
+    # Emails and URLs beat postcodes, phones, National Insurance numbers, NHS numbers, and IPs.
     kept_postcode_spans = spans_outside(kept_email_and_url_spans, postcode_spans)
     kept_ni_number_spans = spans_outside(kept_email_and_url_spans, ni_number_spans)
     kept_nhs_number_spans = spans_outside(
         kept_email_and_url_spans, nhs_number_spans
+    )
+    ip_spans_outside_emails_and_urls = spans_outside(
+        kept_email_and_url_spans, ip_spans
+    )
+    # A longer IPv6 writing beats an IPv4 match on the same characters.
+    kept_ip_spans = spans_outside_longer(
+        ip_spans_outside_emails_and_urls, ip_spans_outside_emails_and_urls
     )
     phone_spans_outside_emails_and_urls = spans_outside(
         kept_email_and_url_spans, phone_spans
@@ -94,4 +103,5 @@ def find_uk_rule_spans(paste: str) -> list[dict[str, int | str]]:
         + kept_ni_number_spans
         + kept_nhs_number_spans
         + kept_url_spans
+        + kept_ip_spans
     )
