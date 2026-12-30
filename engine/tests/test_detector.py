@@ -480,3 +480,115 @@ def test_detector_leaves_a_suffix_outside_a_to_d() -> None:
     spans = detect("NI number QQ123456E on file.")
 
     assert spans == []
+
+
+# Checks that the detector returns an NHS number span in the paste.
+def test_detector_finds_an_nhs_number_span() -> None:
+    spans = detect("NHS number 9434765919 on file.")
+
+    assert spans == [
+        {
+            "start": 11,
+            "end": 21,
+            "label": "NHS_NUMBER",
+            "text": "9434765919",
+        }
+    ]
+
+
+# Checks that the detector finds an NHS number in the official spaced 3-3-4 form.
+def test_detector_finds_a_spaced_nhs_number() -> None:
+    spans = detect("NHS number 943 476 5919 on file.")
+
+    assert spans == [
+        {
+            "start": 11,
+            "end": 23,
+            "label": "NHS_NUMBER",
+            "text": "943 476 5919",
+        }
+    ]
+
+
+# Checks that the detector finds a hyphenated NHS number.
+def test_detector_finds_a_hyphenated_nhs_number() -> None:
+    spans = detect("NHS number 943-476-5919 on file.")
+
+    assert spans == [
+        {
+            "start": 11,
+            "end": 23,
+            "label": "NHS_NUMBER",
+            "text": "943-476-5919",
+        }
+    ]
+
+
+# Checks that an email stays an email when part of it looks like an NHS number.
+def test_detector_keeps_email_when_it_contains_nhs_number_shaped_text() -> None:
+    spans = detect("Write to 9434765919@example.com today.")
+
+    assert spans == [
+        {
+            "start": 9,
+            "end": 31,
+            "label": "EMAIL",
+            "text": "9434765919@example.com",
+        }
+    ]
+
+
+# Checks that a valid NHS number is labelled NHS_NUMBER even when it also looks like a UK phone number.
+def test_detector_labels_a_valid_nhs_number_that_also_looks_like_a_phone() -> None:
+    spans = detect("NHS number 0123456789 on file.")
+
+    assert spans == [
+        {
+            "start": 11,
+            "end": 21,
+            "label": "NHS_NUMBER",
+            "text": "0123456789",
+        }
+    ]
+
+
+# Checks that a 10-digit UK phone number that fails the NHS check digit stays a phone span.
+def test_detector_keeps_a_ten_digit_phone_that_fails_the_nhs_check_digit() -> None:
+    spans = detect("Call 0770090012 today.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 15,
+            "label": "PHONE",
+            "text": "0770090012",
+        }
+    ]
+
+
+# Checks that a 10-digit value with the wrong check digit is left unmatched.
+def test_detector_leaves_an_nhs_number_with_the_wrong_check_digit() -> None:
+    spans = detect("NHS number 9434765918 on file.")
+
+    assert spans == []
+
+
+# Checks that the detector finds an NHS number whose check digit is 0.
+def test_detector_finds_an_nhs_number_with_check_digit_zero() -> None:
+    spans = detect("NHS number 1000000060 on file.")
+
+    assert spans == [
+        {
+            "start": 11,
+            "end": 21,
+            "label": "NHS_NUMBER",
+            "text": "1000000060",
+        }
+    ]
+
+
+# Checks that a 10-digit value is left unmatched when the check-digit calculation gives 10.
+def test_detector_leaves_an_nhs_number_when_the_check_digit_would_be_ten() -> None:
+    spans = detect("NHS number 1000000010 on file.")
+
+    assert spans == []
