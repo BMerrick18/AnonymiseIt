@@ -3,6 +3,7 @@ from anonymise_it.countries.uk.nhs_numbers import find_nhs_number_spans
 from anonymise_it.countries.uk.ni_numbers import find_ni_number_spans
 from anonymise_it.countries.uk.phones import find_phone_spans
 from anonymise_it.countries.uk.postcodes import find_postcode_spans
+from anonymise_it.countries.uk.urls import find_url_spans
 
 
 # True when the two spans cover any of the same paste characters.
@@ -15,23 +16,6 @@ def spans_overlap(
     second_start = int(second_span["start"])
     second_end = int(second_span["end"])
     return first_start < second_end and second_start < first_end
-
-
-# Drops spans that overlap an email span.
-def spans_outside_emails(
-    email_spans: list[dict[str, int | str]],
-    other_spans: list[dict[str, int | str]],
-) -> list[dict[str, int | str]]:
-    kept: list[dict[str, int | str]] = []
-    for other_span in other_spans:
-        overlaps_email = False
-        for email_span in email_spans:
-            if spans_overlap(other_span, email_span):
-                overlaps_email = True
-                break
-        if not overlaps_email:
-            kept.append(other_span)
-    return kept
 
 
 # Drops spans that overlap a winning span.
@@ -51,6 +35,30 @@ def spans_outside(
     return kept
 
 
+# How many paste characters a span covers.
+def span_length(span: dict[str, int | str]) -> int:
+    return int(span["end"]) - int(span["start"])
+
+
+# Drops spans that overlap a longer span.
+def spans_outside_longer(
+    longer_candidates: list[dict[str, int | str]],
+    other_spans: list[dict[str, int | str]],
+) -> list[dict[str, int | str]]:
+    kept: list[dict[str, int | str]] = []
+    for other_span in other_spans:
+        covered_by_longer = False
+        for candidate in longer_candidates:
+            if spans_overlap(other_span, candidate) and span_length(
+                candidate
+            ) > span_length(other_span):
+                covered_by_longer = True
+                break
+        if not covered_by_longer:
+            kept.append(other_span)
+    return kept
+
+
 # Finds identifier spans from the UK rules that exist so far.
 def find_uk_rule_spans(paste: str) -> list[dict[str, int | str]]:
     email_spans = find_email_spans(paste)
@@ -58,15 +66,32 @@ def find_uk_rule_spans(paste: str) -> list[dict[str, int | str]]:
     phone_spans = find_phone_spans(paste)
     ni_number_spans = find_ni_number_spans(paste)
     nhs_number_spans = find_nhs_number_spans(paste)
-    kept_nhs_number_spans = spans_outside_emails(email_spans, nhs_number_spans)
-    kept_phone_spans = spans_outside(
-        kept_nhs_number_spans,
-        spans_outside_emails(email_spans, phone_spans),
+    url_spans = find_url_spans(paste)
+
+    # A longer URL beats an email. An email of the same or greater length beats a URL.
+    kept_email_spans = spans_outside_longer(url_spans, email_spans)
+    kept_url_spans = spans_outside(kept_email_spans, url_spans)
+    kept_email_and_url_spans = kept_email_spans + kept_url_spans
+
+    # Emails and URLs beat postcodes, phones, National Insurance numbers, and NHS numbers.
+    kept_postcode_spans = spans_outside(kept_email_and_url_spans, postcode_spans)
+    kept_ni_number_spans = spans_outside(kept_email_and_url_spans, ni_number_spans)
+    kept_nhs_number_spans = spans_outside(
+        kept_email_and_url_spans, nhs_number_spans
     )
+    phone_spans_outside_emails_and_urls = spans_outside(
+        kept_email_and_url_spans, phone_spans
+    )
+    # An NHS number beats a phone number that covers the same digits.
+    kept_phone_spans = spans_outside(
+        kept_nhs_number_spans, phone_spans_outside_emails_and_urls
+    )
+
     return (
-        email_spans
-        + spans_outside_emails(email_spans, postcode_spans)
+        kept_email_spans
+        + kept_postcode_spans
         + kept_phone_spans
-        + spans_outside_emails(email_spans, ni_number_spans)
+        + kept_ni_number_spans
         + kept_nhs_number_spans
+        + kept_url_spans
     )

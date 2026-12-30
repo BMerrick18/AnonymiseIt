@@ -31,6 +31,12 @@ The first version rules target UK text:
 - IP addresses
 - payment card numbers
 
+The URL rule catches `https://`, `http://`, and `www.` in any letter case, then takes the rest of the non-space token. There is no extra host or TLD check. A match is dropped when nothing remains after that start. Bare domains such as `example.com` stay in the paste.
+
+A URL matches only when the previous character is not an ASCII letter, digit, or underscore, so `notwww.example.com` stays intact. `www.example.com` at the start of the paste, `(www.example.com)`, `,www.example.com`, and `caféwww.example.com` still match.
+
+Trailing cleanup works from the end of the match. Sentence marks and wrapping `>`, `}`, and unmatched `)` or `]` leave the URL. A balanced closer stays in the URL, such as the `)` in `https://en.wikipedia.org/wiki/Python_(programming_language)` and the `]` in `https://[::1]`. A trailing quote leaves the URL only when the matching opening quote sits immediately before it. The replacement original is the cleaned URL text.
+
 The first build runs the identifier model on the CPU.
 
 A paste is limited to 2048 tokens, approximately 7,000 characters. The app counts tokens when you click Anonymise. A paste over the limit is rejected.
@@ -109,7 +115,7 @@ The window title is AnonymiseIt. The paste box accepts text. Anonymise stays dis
 
 If Python 3.12 is missing or the engine cannot start, the window shows an error and Anonymise stays unavailable. If `tokenizer/tokenizer.json` is missing, the window still opens, Anonymise stays disabled, and the window says the tokenizer is missing. If `models/model.onnx` is missing, the window still opens, Anonymise still runs the UK rules, and the window says the identifier model is missing.
 
-This slice anonymises emails with `[EMAIL]`, UK postcodes with `[POSTCODE]`, UK phone numbers with `[PHONE]`, National Insurance numbers with `[NI_NUMBER]`, and NHS numbers with `[NHS_NUMBER]` when the model is missing. The other UK rules, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
+This slice anonymises emails with `[EMAIL]`, UK postcodes with `[POSTCODE]`, UK phone numbers with `[PHONE]`, National Insurance numbers with `[NI_NUMBER]`, NHS numbers with `[NHS_NUMBER]`, and URLs with `[URL]` when the model is missing. The other UK rules, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
 
 ## Tests
 

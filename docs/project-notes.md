@@ -72,6 +72,12 @@ The trained model detects:
 
 The first version leaves addresses, dates, organisations, locations, occupations, hospital IDs, other IDs, and ages over 89 to the model. The eight UK rules stay on the structured values they can catch reliably.
 
+The URL rule catches `https://`, `http://`, and `www.` in any letter case. After that start, it takes the rest of the non-space token. There is no extra host or TLD check. `https://localhost` and `www.example` still count. A match is dropped when nothing remains after `https://`, `http://`, or `www.`. Bare domains such as `example.com` stay in the paste. `ftp://`, `file://`, `ssh://`, `mailto:`, and other schemes stay out of this version.
+
+A URL matches only when the previous character is not an ASCII letter, digit, or underscore. `notwww.example.com`, `prefixhttps://example.com/notes`, and `prefix_https://example.com/notes` stay intact. `www.example.com` at the start of the paste, `(www.example.com)`, `,www.example.com`, and `caféwww.example.com` still match.
+
+Trailing cleanup works from the end of the match until no strippable character remains. `.`, `,`, `;`, `:`, `!`, `?`, `>`, and `}` leave the URL. A trailing `)` stays in the URL when it closes a `(` that is still open inside that URL; otherwise it is stripped. The same rule applies to `]` and `[`. A trailing quote is stripped only when the matching opening quote is the character immediately before the URL. The pairs are `"`, `'`, `“` with `”`, and `‘` with `’`. A mismatched closer stays in the URL. A space between the opening quote and the URL means the later quote is not treated as wrapping. The replacement original is the cleaned URL text.
+
 The first build runs the model on the CPU only. The decision threshold is `0.95`. Uncertain-span highlighting is out of this build.
 
 When spans overlap, the app redacts the combined stretch of text. The longer span’s label wins. A rule wins only when the two spans are the same length.
@@ -271,6 +277,7 @@ The fine-tuned model still needs a licence that can be given, based on the train
 ## Agreed defaults
 
 - A paste is capped at 2048 tokens, counted with the ModernBERT tokenizer. The cap applies with or without the identifier model. Oversized pastes are rejected. The app does not chunk long pastes. The limit is set in `engine/anonymise_it/paste_limit.py`. The tokenizer ships in the repo at `tokenizer/tokenizer.json`. The window shows the limit as 2048 tokens, approximately 7,000 characters. Token counting runs when the user clicks Anonymise. If the paste is too long, the alert shows how many tokens the paste was and what the limit is. No warning appears while the user types or pastes.
+- The URL rule catches `https://`, `http://`, and `www.` in any letter case, then takes the rest of the non-space token. A URL matches only when the previous character is not an ASCII letter, digit, or underscore. Trailing cleanup leaves wrapping marks and sentence punctuation in the paste, and keeps a balanced closer in the URL.
 - Placeholder labels follow the identifier type, including the extra trained labels and `[REDACTED]`. The same original value is an exact, case-sensitive match.
 - The identifier model decision threshold is `0.95`. Uncertain-span highlighting is out of this build.
 - The Hugging Face model repo name can be chosen when the account is created.
