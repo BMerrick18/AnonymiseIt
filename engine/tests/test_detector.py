@@ -592,3 +592,376 @@ def test_detector_leaves_an_nhs_number_when_the_check_digit_would_be_ten() -> No
     spans = detect("NHS number 1000000010 on file.")
 
     assert spans == []
+
+
+# Checks that the detector returns a URL span for an https address in the paste.
+def test_detector_finds_an_https_url_span() -> None:
+    spans = detect("See https://example.com/notes today.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 29,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that the detector returns a URL span for a www address in the paste.
+def test_detector_finds_a_www_url_span() -> None:
+    spans = detect("See www.example.com/notes today.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 25,
+            "label": "URL",
+            "text": "www.example.com/notes",
+        }
+    ]
+
+
+# Checks that the detector returns a URL span for an http address in the paste.
+def test_detector_finds_an_http_url_span() -> None:
+    spans = detect("See http://example.com/notes today.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 28,
+            "label": "URL",
+            "text": "http://example.com/notes",
+        }
+    ]
+
+
+# Checks that an email stays an email when the domain could look like a URL.
+def test_detector_keeps_email_when_it_contains_url_shaped_text() -> None:
+    spans = detect("Write to ben@example.com today.")
+
+    assert spans == [
+        {
+            "start": 9,
+            "end": 24,
+            "label": "EMAIL",
+            "text": "ben@example.com",
+        }
+    ]
+
+
+# Checks that a URL stays a URL when it contains a UK phone number.
+def test_detector_keeps_url_when_it_contains_a_phone_number() -> None:
+    spans = detect("See https://example.com/call/07700900123 today.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 40,
+            "label": "URL",
+            "text": "https://example.com/call/07700900123",
+        }
+    ]
+
+
+# Checks that a URL stays a URL when it contains an email address.
+def test_detector_keeps_url_when_it_contains_an_email() -> None:
+    spans = detect("See https://example.com/contact/ben@example.com today.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 47,
+            "label": "URL",
+            "text": "https://example.com/contact/ben@example.com",
+        }
+    ]
+
+
+# Checks that an email stays an email when the domain starts with www.
+def test_detector_keeps_email_when_the_domain_starts_with_www() -> None:
+    spans = detect("Write to ben@www.example.com today.")
+
+    assert spans == [
+        {
+            "start": 9,
+            "end": 28,
+            "label": "EMAIL",
+            "text": "ben@www.example.com",
+        }
+    ]
+
+
+# Checks that sentence punctuation after a URL stays outside the span.
+def test_detector_leaves_sentence_punctuation_after_a_url() -> None:
+    spans = detect("See https://example.com/notes, then stop.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 29,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that a closing parenthesis after a URL stays outside the span.
+def test_detector_leaves_a_sentence_parenthesis_after_a_url() -> None:
+    spans = detect("See the notes (https://example.com/notes).")
+
+    assert spans == [
+        {
+            "start": 15,
+            "end": 40,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that wrapping angle brackets stay outside the URL span.
+def test_detector_leaves_wrapping_angle_brackets_around_a_url() -> None:
+    spans = detect("See <https://example.com/notes> today.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 30,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that wrapping ASCII quotes stay outside the URL span.
+def test_detector_leaves_wrapping_ascii_quotes_around_a_url() -> None:
+    spans = detect('See "https://example.com/notes" today.')
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 30,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that wrapping curly quotes stay outside the URL span.
+def test_detector_leaves_wrapping_curly_quotes_around_a_url() -> None:
+    spans = detect("See “https://example.com/notes” today.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 30,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that a Wikipedia-style URL keeps a balanced closing parenthesis.
+def test_detector_keeps_a_balanced_parenthesis_in_a_wikipedia_url() -> None:
+    spans = detect(
+        "See https://en.wikipedia.org/wiki/Python_(programming_language) today."
+    )
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 63,
+            "label": "URL",
+            "text": "https://en.wikipedia.org/wiki/Python_(programming_language)",
+        }
+    ]
+
+
+# Checks that an IPv6 URL keeps its balanced closing square bracket.
+def test_detector_keeps_a_balanced_bracket_in_an_ipv6_url() -> None:
+    spans = detect("See https://[::1] today.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 17,
+            "label": "URL",
+            "text": "https://[::1]",
+        }
+    ]
+
+
+# Checks that wrapping square brackets stay outside the URL span.
+def test_detector_leaves_wrapping_square_brackets_around_a_url() -> None:
+    spans = detect("See [https://example.com/notes] today.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 30,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that a quoted query value stays inside the URL span.
+def test_detector_keeps_a_quoted_query_value_in_a_url() -> None:
+    spans = detect('See https://example.com/?q="x" today.')
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 30,
+            "label": "URL",
+            "text": 'https://example.com/?q="x"',
+        }
+    ]
+
+
+# Checks that mixed trailing marks stay outside the URL span.
+def test_detector_leaves_mixed_trailing_marks_after_a_url() -> None:
+    spans = detect("See https://example.com/notes>.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 29,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that a wrapping quote and a trailing angle bracket both stay outside the URL span.
+def test_detector_leaves_a_wrapping_quote_and_angle_bracket_after_a_url() -> None:
+    spans = detect('See "https://example.com/notes>" today.')
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 30,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that wrapping parentheses stay outside the URL span.
+def test_detector_leaves_wrapping_parentheses_around_a_url() -> None:
+    spans = detect("See (https://example.com/notes) today.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 30,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that wrapping braces stay outside the URL span.
+def test_detector_leaves_wrapping_braces_around_a_url() -> None:
+    spans = detect("See {https://example.com/notes} today.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 30,
+            "label": "URL",
+            "text": "https://example.com/notes",
+        }
+    ]
+
+
+# Checks that an apostrophe inside a URL stays in the span.
+def test_detector_keeps_an_apostrophe_inside_a_url() -> None:
+    spans = detect("See https://example.com/it's today.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 28,
+            "label": "URL",
+            "text": "https://example.com/it's",
+        }
+    ]
+
+
+# Checks that a mismatched trailing quote stays inside the URL span.
+def test_detector_keeps_a_mismatched_trailing_quote_in_a_url() -> None:
+    spans = detect("See “https://example.com/notes\" today.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 31,
+            "label": "URL",
+            "text": 'https://example.com/notes"',
+        }
+    ]
+
+
+# Checks that a space after the opening quote keeps the later quote in the URL span.
+def test_detector_keeps_a_trailing_quote_when_a_space_follows_the_opener() -> None:
+    spans = detect('See " https://example.com/notes" today.')
+
+    assert spans == [
+        {
+            "start": 6,
+            "end": 32,
+            "label": "URL",
+            "text": 'https://example.com/notes"',
+        }
+    ]
+
+
+# Checks that www. inside a longer ASCII token stays unmatched.
+def test_detector_leaves_www_inside_a_longer_token() -> None:
+    spans = detect("notwww.example.com")
+
+    assert spans == []
+
+
+# Checks that https:// inside a longer ASCII token stays unmatched.
+def test_detector_leaves_https_inside_a_longer_token() -> None:
+    spans = detect("prefixhttps://example.com/notes")
+
+    assert spans == []
+
+
+# Checks that a URL prefix with nothing left after cleanup stays unmatched.
+def test_detector_leaves_an_https_prefix_with_no_remaining_text() -> None:
+    spans = detect("See https://. today.")
+
+    assert spans == []
+
+
+# Checks that https:// after an underscore stays unmatched.
+def test_detector_leaves_https_after_an_underscore() -> None:
+    spans = detect("prefix_https://example.com/notes")
+
+    assert spans == []
+
+
+# Checks that www. still matches at a token start, after wrapping marks, and after a non-ASCII letter.
+def test_detector_finds_www_urls_at_allowed_left_boundaries() -> None:
+    examples = [
+        ("www.example.com", 0, 15),
+        ("(www.example.com)", 1, 16),
+        (",www.example.com", 1, 16),
+        ("caféwww.example.com", 4, 19),
+    ]
+
+    for paste, start, end in examples:
+        spans = detect(paste)
+        assert spans == [
+            {
+                "start": start,
+                "end": end,
+                "label": "URL",
+                "text": "www.example.com",
+            }
+        ]
