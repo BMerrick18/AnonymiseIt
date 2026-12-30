@@ -965,3 +965,171 @@ def test_detector_finds_www_urls_at_allowed_left_boundaries() -> None:
                 "text": "www.example.com",
             }
         ]
+
+
+# Checks that the detector returns an IP span for an IPv4 address in the paste.
+def test_detector_finds_an_ipv4_span() -> None:
+    spans = detect("Server is at 192.0.2.1 today.")
+
+    assert spans == [
+        {
+            "start": 13,
+            "end": 22,
+            "label": "IP",
+            "text": "192.0.2.1",
+        }
+    ]
+
+
+# Checks that sentence punctuation after an IPv4 address stays outside the span.
+def test_detector_leaves_sentence_punctuation_after_an_ipv4_address() -> None:
+    spans = detect("Server is at 192.0.2.1.")
+
+    assert spans == [
+        {
+            "start": 13,
+            "end": 22,
+            "label": "IP",
+            "text": "192.0.2.1",
+        }
+    ]
+
+
+# Checks that the detector returns an IP span for an IPv6 address in the paste.
+def test_detector_finds_an_ipv6_span() -> None:
+    spans = detect("Server is at 2001:db8::1 today.")
+
+    assert spans == [
+        {
+            "start": 13,
+            "end": 24,
+            "label": "IP",
+            "text": "2001:db8::1",
+        }
+    ]
+
+
+# Checks that an IPv4 writing with a part above 255 stays unmatched.
+def test_detector_leaves_an_ipv4_part_above_255() -> None:
+    spans = detect("Server is at 999.1.1.1 today.")
+
+    assert spans == []
+
+
+# Checks that a colon writing that is not a real IPv6 address stays unmatched.
+def test_detector_leaves_an_invalid_ipv6_writing() -> None:
+    spans = detect("Meet at 12:30:45 today.")
+
+    assert spans == []
+
+
+# Checks that the detector returns one IP span for an IPv4-mapped IPv6 address.
+def test_detector_finds_an_ipv4_mapped_ipv6_span() -> None:
+    spans = detect("Mapped ::ffff:192.0.2.1 here.")
+
+    assert spans == [
+        {
+            "start": 7,
+            "end": 23,
+            "label": "IP",
+            "text": "::ffff:192.0.2.1",
+        }
+    ]
+
+
+# Checks that sentence punctuation after an IPv6 address stays outside the span.
+def test_detector_leaves_sentence_punctuation_after_an_ipv6_address() -> None:
+    spans = detect("Server is at 2001:db8::1.")
+
+    assert spans == [
+        {
+            "start": 13,
+            "end": 24,
+            "label": "IP",
+            "text": "2001:db8::1",
+        }
+    ]
+
+
+# Checks that a URL stays a URL when it contains an IPv4 address.
+def test_detector_keeps_url_when_it_contains_an_ipv4_address() -> None:
+    spans = detect("See https://192.0.2.1/status today.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 28,
+            "label": "URL",
+            "text": "https://192.0.2.1/status",
+        }
+    ]
+
+
+# Checks that a colon after an IPv6 address stays outside the span.
+def test_detector_leaves_a_colon_after_an_ipv6_address() -> None:
+    spans = detect("See 2001:db8::1: then stop.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 15,
+            "label": "IP",
+            "text": "2001:db8::1",
+        }
+    ]
+
+
+# Checks that an IPv6 address still matches after a label colon.
+def test_detector_finds_an_ipv6_span_after_a_label_colon() -> None:
+    spans = detect("src:2001:db8::1")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 15,
+            "label": "IP",
+            "text": "2001:db8::1",
+        }
+    ]
+
+
+# Checks that a colon after an IPv4-mapped IPv6 address stays outside the span.
+def test_detector_leaves_a_colon_after_an_ipv4_mapped_ipv6_address() -> None:
+    spans = detect("Mapped ::ffff:192.0.2.1: next.")
+
+    assert spans == [
+        {
+            "start": 7,
+            "end": 23,
+            "label": "IP",
+            "text": "::ffff:192.0.2.1",
+        }
+    ]
+
+
+# Checks that a compressed IPv6 address that ends with :: still matches.
+def test_detector_finds_a_compressed_ipv6_span_ending_with_colons() -> None:
+    spans = detect("Network 2001:db8:: here.")
+
+    assert spans == [
+        {
+            "start": 8,
+            "end": 18,
+            "label": "IP",
+            "text": "2001:db8::",
+        }
+    ]
+
+
+# Checks that a port after an IPv4-mapped IPv6 address stays outside the span.
+def test_detector_leaves_a_port_after_an_ipv4_mapped_ipv6_address() -> None:
+    spans = detect("See ::ffff:192.0.2.1:8080 today.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 20,
+            "label": "IP",
+            "text": "::ffff:192.0.2.1",
+        }
+    ]
