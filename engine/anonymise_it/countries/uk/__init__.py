@@ -1,4 +1,5 @@
 from anonymise_it.countries.uk.emails import find_email_spans
+from anonymise_it.countries.uk.phones import find_phone_spans
 from anonymise_it.countries.uk.postcodes import find_postcode_spans
 
 
@@ -14,20 +15,20 @@ def spans_overlap(
     return first_start < second_end and second_start < first_end
 
 
-# Drops postcode spans that overlap an email span.
-def postcode_spans_outside_emails(
+# Drops spans that overlap an email span.
+def spans_outside_emails(
     email_spans: list[dict[str, int | str]],
-    postcode_spans: list[dict[str, int | str]],
+    other_spans: list[dict[str, int | str]],
 ) -> list[dict[str, int | str]]:
     kept: list[dict[str, int | str]] = []
-    for postcode_span in postcode_spans:
+    for other_span in other_spans:
         overlaps_email = False
         for email_span in email_spans:
-            if spans_overlap(postcode_span, email_span):
+            if spans_overlap(other_span, email_span):
                 overlaps_email = True
                 break
         if not overlaps_email:
-            kept.append(postcode_span)
+            kept.append(other_span)
     return kept
 
 
@@ -35,4 +36,9 @@ def postcode_spans_outside_emails(
 def find_uk_rule_spans(paste: str) -> list[dict[str, int | str]]:
     email_spans = find_email_spans(paste)
     postcode_spans = find_postcode_spans(paste)
-    return email_spans + postcode_spans_outside_emails(email_spans, postcode_spans)
+    phone_spans = find_phone_spans(paste)
+    return (
+        email_spans
+        + spans_outside_emails(email_spans, postcode_spans)
+        + spans_outside_emails(email_spans, phone_spans)
+    )
