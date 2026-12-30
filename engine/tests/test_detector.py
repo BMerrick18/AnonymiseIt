@@ -403,3 +403,80 @@ def test_detector_keeps_email_when_it_contains_hyphenated_phone_shaped_text() ->
             "text": "call07700-900123@example.com",
         }
     ]
+
+
+# Checks that the detector returns a National Insurance number span in the paste.
+def test_detector_finds_a_national_insurance_number_span() -> None:
+    spans = detect("NI number QQ123456C on file.")
+
+    assert spans == [
+        {
+            "start": 10,
+            "end": 19,
+            "label": "NI_NUMBER",
+            "text": "QQ123456C",
+        }
+    ]
+
+
+# Checks that the detector finds a National Insurance number in the official spaced form.
+def test_detector_finds_a_spaced_national_insurance_number() -> None:
+    spans = detect("NI number QQ 12 34 56 C on file.")
+
+    assert spans == [
+        {
+            "start": 10,
+            "end": 23,
+            "label": "NI_NUMBER",
+            "text": "QQ 12 34 56 C",
+        }
+    ]
+
+
+# Checks that the detector finds a National Insurance number written in lowercase.
+def test_detector_finds_a_lowercase_national_insurance_number() -> None:
+    spans = detect("NI number qq123456c on file.")
+
+    assert spans == [
+        {
+            "start": 10,
+            "end": 19,
+            "label": "NI_NUMBER",
+            "text": "qq123456c",
+        }
+    ]
+
+
+# Checks that the detector finds a hyphenated National Insurance number.
+def test_detector_finds_a_hyphenated_national_insurance_number() -> None:
+    spans = detect("NI number QQ-12-34-56-C on file.")
+
+    assert spans == [
+        {
+            "start": 10,
+            "end": 23,
+            "label": "NI_NUMBER",
+            "text": "QQ-12-34-56-C",
+        }
+    ]
+
+
+# Checks that an email stays an email when part of it looks like a National Insurance number.
+def test_detector_keeps_email_when_it_contains_ni_number_shaped_text() -> None:
+    spans = detect("Write to qq123456c@example.com today.")
+
+    assert spans == [
+        {
+            "start": 9,
+            "end": 30,
+            "label": "EMAIL",
+            "text": "qq123456c@example.com",
+        }
+    ]
+
+
+# Checks that a value ending outside A to D is left unmatched, because a National Insurance number ends in A, B, C, or D.
+def test_detector_leaves_a_suffix_outside_a_to_d() -> None:
+    spans = detect("NI number QQ123456E on file.")
+
+    assert spans == []
