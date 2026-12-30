@@ -1133,3 +1133,288 @@ def test_detector_leaves_a_port_after_an_ipv4_mapped_ipv6_address() -> None:
             "text": "::ffff:192.0.2.1",
         }
     ]
+
+
+# Checks that the detector returns a card span for a compact payment card number.
+def test_detector_finds_a_compact_payment_card_span() -> None:
+    spans = detect("Card 4111111111111111 on file.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 21,
+            "label": "CARD",
+            "text": "4111111111111111",
+        }
+    ]
+
+
+# Checks that the detector finds a spaced payment card number.
+def test_detector_finds_a_spaced_payment_card_number() -> None:
+    spans = detect("Card 4111 1111 1111 1111 on file.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 24,
+            "label": "CARD",
+            "text": "4111 1111 1111 1111",
+        }
+    ]
+
+
+# Checks that the detector finds a hyphenated payment card number.
+def test_detector_finds_a_hyphenated_payment_card_number() -> None:
+    spans = detect("Card 4111-1111-1111-1111 on file.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 24,
+            "label": "CARD",
+            "text": "4111-1111-1111-1111",
+        }
+    ]
+
+
+# Checks that the detector finds a 12-digit payment card number.
+def test_detector_finds_a_twelve_digit_payment_card_number() -> None:
+    spans = detect("Card 501800000009 on file.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 17,
+            "label": "CARD",
+            "text": "501800000009",
+        }
+    ]
+
+
+# Checks that the detector finds other payment card lengths from 13 to 19 digits.
+def test_detector_finds_other_payment_card_lengths() -> None:
+    examples = [
+        ("4222222222222", 0, 13),
+        ("378282246310005", 0, 15),
+        ("4111111111111111110", 0, 19),
+    ]
+
+    for card_number, start, end in examples:
+        spans = detect(card_number)
+        assert spans == [
+            {
+                "start": start,
+                "end": end,
+                "label": "CARD",
+                "text": card_number,
+            }
+        ]
+
+
+# Checks that the detector finds an American Express card in the 4-6-5 spaced form.
+def test_detector_finds_a_spaced_american_express_card_number() -> None:
+    spans = detect("Card 3782 822463 10005 on file.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 22,
+            "label": "CARD",
+            "text": "3782 822463 10005",
+        }
+    ]
+
+
+# Checks that a 16-digit value with the wrong Luhn check digit is left unmatched.
+def test_detector_leaves_a_card_number_with_the_wrong_luhn_digit() -> None:
+    spans = detect("Card 4111111111111112 on file.")
+
+    assert spans == []
+
+
+# Checks that an 11-digit value stays unmatched, because a payment card number has at least 12 digits.
+def test_detector_leaves_an_eleven_digit_value() -> None:
+    spans = detect("Card 41111111111 on file.")
+
+    assert spans == []
+
+
+# Checks that a 20-digit value stays unmatched, because a payment card number has at most 19 digits.
+def test_detector_leaves_a_twenty_digit_value() -> None:
+    spans = detect("Card 41111111111111111110 on file.")
+
+    assert spans == []
+
+
+# Checks that sentence punctuation after a payment card number stays outside the span.
+def test_detector_leaves_sentence_punctuation_after_a_payment_card_number() -> None:
+    spans = detect("Card 4111111111111111.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 21,
+            "label": "CARD",
+            "text": "4111111111111111",
+        }
+    ]
+
+
+# Checks that an email stays an email when part of it looks like a payment card number.
+def test_detector_keeps_email_when_it_contains_card_shaped_text() -> None:
+    spans = detect("Write to pay4111111111111111@example.com today.")
+
+    assert spans == [
+        {
+            "start": 9,
+            "end": 40,
+            "label": "EMAIL",
+            "text": "pay4111111111111111@example.com",
+        }
+    ]
+
+
+# Checks that a URL stays a URL when it contains a payment card number.
+def test_detector_keeps_url_when_it_contains_a_payment_card_number() -> None:
+    spans = detect("See https://example.com/pay/4111111111111111 today.")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 44,
+            "label": "URL",
+            "text": "https://example.com/pay/4111111111111111",
+        }
+    ]
+
+
+# Checks that a +44 phone number stays a phone when its digits also pass the Luhn check.
+def test_detector_keeps_a_plus44_phone_when_its_digits_pass_luhn() -> None:
+    spans = detect("Call +44 7700 900007 today.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 20,
+            "label": "PHONE",
+            "text": "+44 7700 900007",
+        }
+    ]
+
+
+# Checks that a 0044 phone number stays a phone when the same writing also passes the Luhn check.
+def test_detector_keeps_a_0044_phone_when_its_digits_pass_luhn() -> None:
+    spans = detect("Call 0044 7700 900007 today.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 21,
+            "label": "PHONE",
+            "text": "0044 7700 900007",
+        }
+    ]
+
+
+# Checks that a longer Luhn-valid card beats a phone that covers only part of those digits.
+def test_detector_labels_a_longer_luhn_card_that_starts_with_a_phone() -> None:
+    spans = detect("Card 07700 900123 9 on file.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 19,
+            "label": "CARD",
+            "text": "07700 900123 9",
+        }
+    ]
+
+
+# Checks that two payment card numbers separated by a space are both found.
+def test_detector_finds_two_payment_card_numbers_separated_by_a_space() -> None:
+    spans = detect("Cards 4111111111111111 5555555555554444 on file.")
+
+    assert spans == [
+        {
+            "start": 6,
+            "end": 22,
+            "label": "CARD",
+            "text": "4111111111111111",
+        },
+        {
+            "start": 23,
+            "end": 39,
+            "label": "CARD",
+            "text": "5555555555554444",
+        },
+    ]
+
+
+# Checks that a payment card number is still found when a CVV follows it.
+def test_detector_finds_a_payment_card_number_when_a_cvv_follows() -> None:
+    spans = detect("Card 4111111111111111 123 on file.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 21,
+            "label": "CARD",
+            "text": "4111111111111111",
+        }
+    ]
+
+
+# Checks that a payment card number is still found when an expiry date follows it.
+def test_detector_finds_a_payment_card_number_when_an_expiry_follows() -> None:
+    spans = detect("Card 4111111111111111 12/26 on file.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 21,
+            "label": "CARD",
+            "text": "4111111111111111",
+        }
+    ]
+
+
+# Checks that a 15-digit card is still found when a 4-digit CVV follows it.
+def test_detector_finds_a_fifteen_digit_card_when_a_four_digit_cvv_follows() -> None:
+    spans = detect("Card 378282246310005 1234 on file.")
+
+    assert spans == [
+        {
+            "start": 5,
+            "end": 20,
+            "label": "CARD",
+            "text": "378282246310005",
+        }
+    ]
+
+
+# Checks that a longer card beats an overlapping NHS number.
+def test_detector_labels_a_longer_card_that_overlaps_an_nhs_number() -> None:
+    spans = detect("NHS 9434765919 05")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 17,
+            "label": "CARD",
+            "text": "9434765919 05",
+        }
+    ]
+
+
+# Checks that a longer spaced card beats an overlapping spaced NHS number.
+def test_detector_labels_a_longer_spaced_card_that_overlaps_an_nhs_number() -> None:
+    spans = detect("NHS 943 476 5919 05")
+
+    assert spans == [
+        {
+            "start": 4,
+            "end": 19,
+            "label": "CARD",
+            "text": "943 476 5919 05",
+        }
+    ]
