@@ -109,7 +109,7 @@ The window title is AnonymiseIt. The paste box accepts text. Anonymise stays dis
 
 If Python 3.12 is missing or the engine cannot start, the window shows an error and Anonymise stays unavailable. If `tokenizer/tokenizer.json` is missing, the window still opens, Anonymise stays disabled, and the window says the tokenizer is missing. If `models/model.onnx` is missing, the window still opens, Anonymise still runs the UK rules, and the window says the identifier model is missing.
 
-This slice anonymises emails with `[EMAIL]`, UK postcodes with `[POSTCODE]`, UK phone numbers with `[PHONE]`, and National Insurance numbers with `[NI_NUMBER]` when the model is missing. The other UK rules, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
+This slice anonymises emails with `[EMAIL]`, UK postcodes with `[POSTCODE]`, UK phone numbers with `[PHONE]`, National Insurance numbers with `[NI_NUMBER]`, and NHS numbers with `[NHS_NUMBER]` when the model is missing. The other UK rules, the playground, and Copy arrive in later slices. Place `model.onnx` in `models` when you have that file. The `models` folder stays off GitHub.
 
 ## Tests
 
